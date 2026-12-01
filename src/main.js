@@ -25,8 +25,9 @@ const SAMPLE = {
   ],
 };
 
-let S = { name: "My walk", loop: false, profile: "hiking-mountain", layer: "topo", units: "mi", target: 18, pts: [] };
+let S = { name: "My walk", loop: false, profile: "row", layer: "topo", units: "mi", target: 18, pts: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem("walkplanner") || "{}")); } catch (e) {}
+if (!S.v2) { S.profile = "row"; S.v2 = 1; }  // switch existing users to the rights-of-way profile once
 const save = () => { try { localStorage.setItem("walkplanner", JSON.stringify(S)); } catch (e) {} };
 const history = [];
 const snapshot = () => { history.push(JSON.stringify(S.pts)); if (history.length > 50) history.shift(); };
@@ -50,12 +51,36 @@ let legs = [], busy = 0, runId = 0;
 const legKey = (a, b) => `${a.lon.toFixed(6)},${a.lat.toFixed(6)}|${b.lon.toFixed(6)},${b.lat.toFixed(6)}|${S.profile}`;
 const straight = (a, b) => ({ coords: [[a.lon, a.lat], [b.lon, b.lat]], dist: map.distance([a.lat, a.lon], [b.lat, b.lon]), ascent: 0, ok: false });
 
-async function fetchLeg(a, b) {
+// Custom "rights of way" profile: uploaded to BRouter once per session, then used by id.
+const ROW_PROFILE = /*BRF*/"";
+let customId = null, customUpload = null, customFailed = false, profileNote = "";
+async function uploadProfile() {
+  const r = await fetch("https://brouter.de/brouter/profile", { method: "POST", body: ROW_PROFILE });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.profileid || j.error) throw new Error(j.error || "upload failed (" + r.status + ")");
+  return j.profileid;
+}
+async function profileParam(refresh) {
+  if (S.profile !== "row") return S.profile;
+  if (!ROW_PROFILE || customFailed) return "hiking-mountain";
+  if (refresh && customId && customId === refresh) { customId = null; customUpload = null; }
+  if (customId) return customId;
+  if (!customUpload) customUpload = uploadProfile().then((id) => { customId = id; profileNote = ""; return id; })
+    .catch((e) => { profileNote = "Rights-of-way profile unavailable (" + e.message + "), so standard footpath routing is being used."; customFailed = true; return null; });
+  return (await customUpload) || "hiking-mountain";
+}
+
+async function fetchLeg(a, b, retried) {
   const k = legKey(a, b);
   if (cache.has(k)) return cache.get(k);
-  const url = `https://brouter.de/brouter?lonlats=${a.lon},${a.lat}|${b.lon},${b.lat}&profile=${S.profile}&alternativeidx=0&format=geojson`;
+  const prof = await profileParam(retried);
+  const url = `https://brouter.de/brouter?lonlats=${a.lon},${a.lat}|${b.lon},${b.lat}&profile=${encodeURIComponent(prof)}&alternativeidx=0&format=geojson`;
   const r = await fetch(url);
-  if (!r.ok) throw new Error((await r.text()).slice(0, 120) || r.status);
+  if (!r.ok) {
+    const msg = (await r.text()).slice(0, 160);
+    if (!retried && S.profile === "row" && prof !== "hiking-mountain" && /profile|custom/i.test(msg)) return fetchLeg(a, b, prof); // custom profile expired on server: upload again
+    throw new Error(msg || r.status);
+  }
   const j = await r.json(), f = j.features[0], p = f.properties;
   const leg = { coords: f.geometry.coordinates, dist: +p["track-length"], ascent: +p["filtered ascend"] || 0, ok: true };
   cache.set(k, leg);
@@ -163,8 +188,8 @@ function stats() {
 }
 
 function status(failed = 0) {
-  $("#status").textContent = busy ? `Snapping to paths… ${busy} leg${busy > 1 ? "s" : ""} left`
-    : failed ? `${failed} leg${failed > 1 ? "s" : ""} couldn't be snapped (dashed). Try moving the point onto a path.` : "";
+  $("#status").textContent = (profileNote && !busy ? profileNote + " " : "") + (busy ? `Snapping to paths… ${busy} leg${busy > 1 ? "s" : ""} left`
+    : failed ? `${failed} leg${failed > 1 ? "s" : ""} couldn't be snapped (dashed). Try moving the point onto a path.` : "");
 }
 
 function list() {
