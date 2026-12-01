@@ -101,17 +101,10 @@ h3{font-size:15px;margin:16px 0 4px}
       <label>Map<select id="layer"><option value="topo">Topographic</option><option value="osm">Street map</option></select></label>
     </div>
     <h3>Official rights of way</h3>
-    <div class="row">
-      <label class="b"><input type="checkbox" id="rowOn"> Show rights of way</label>
-      <label class="muted">County code <input id="rowCounty" size="4" maxlength="4" style="width:5em" aria-label="rowmaps county code"></label>
-    </div>
+    <div class="row"><label class="b"><input type="checkbox" id="rowOn"> Show rights of way</label></div>
     <div class="legend"><span style="--c:#c2255c">Footpath</span><span style="--c:#2b8a3e">Bridleway</span><span style="--c:#e8590c">Restricted byway</span><span style="--c:#6741d9">Byway (BOAT)</span></div>
     <p id="rowMsg" class="muted"></p>
-    <div class="row">
-      <label class="b">Load files<input id="rowFiles" type="file" accept=".json,.geojson,application/json" multiple hidden></label>
-      <button class="b" id="rowClear">Remove saved files</button>
-    </div>
-    <p class="muted">Public rights of way data provided by Suffolk County Council (and other councils) under the Open Government Licence, via rowmaps.com. Contains Ordnance Survey data © Crown copyright and database right. This is not the legal Definitive Map.</p>
+    <p class="muted">Loaded automatically for the area on screen, from the 149 councils and national parks in England and Wales that publish their rights of way as open data. Scotland has a general right of responsible access instead, so it has no equivalent. Data provided by the relevant councils under the Open Government Licence, via rowmaps.com. Contains Ordnance Survey data © Crown copyright and database right. This is not the legal Definitive Map.</p>
     <h3>Files</h3>
     <div class="row">
       <button class="b p" id="export">Export GPX</button>
@@ -504,81 +497,90 @@ document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => {
 addEventListener("resize", profile);
 
 
-// ---- official public rights of way (council data via rowmaps.com, OGL)
+// ---- official public rights of way (council open data via rowmaps.com, OGL)
+// The app works out which council covers the area on screen, then loads that council's paths for the visible squares.
 const ROW_TYPES = { Fo: ["Footpath", "#c2255c", "6 5"], Br: ["Bridleway", "#2b8a3e", "12 6"], Re: ["Restricted byway", "#e8590c", "12 4 3 4"], BO: ["Byway open to all traffic", "#6741d9", ""] };
+const AUTH = "B1 Brecon Beacons National Park|B2 Bournemouth, Christchurch and Poole|BA Bradford|BB Blackburn with Darwen|BC Bracknell Forest|BD Barking and Dagenham|BE Bridgend|BF Bedford|BG Blaenau Gwent|BH Brighton and Hove|BI Birmingham|BK Central Bedfordshire|BL Barnsley|BM Buckinghamshire|BO Bolton|BP Blackpool|BR Bromley|BS Bath and North East Somerset|BX Bexley|BY Bury|BZ Bristol|CA Calderdale|CB Cambridgeshire|CC Cheshire West and Chester|CD Cardiff|CE Ceredigion|CF Caerphilly|CH Cheshire East|CN Cornwall|CT Carmarthenshire|CU Cumbria|CV Coventry|CW Conwy|DB Derby|DE Denbighshire|DL Darlington|DN Devon|DR Doncaster|DT Dorset|DU Durham|DY Derbyshire|DZ Dudley|EG Ealing|ES East Sussex|EX Essex|EY East Riding of Yorkshire|FL Flintshire|GH Gateshead|GR Gloucestershire|GY Gwynedd|HA Halton|HD Hertfordshire|HE Herefordshire|HG Haringey|HI Hillingdon|HP Hampshire|HS Hounslow|IA Isle of Anglesey|IW Isle of Wight|KG Kingston upon Thames|KH Kingston upon Hull|KL Kirklees|KN Knowsley|KT Kent|L1 Lake District National Park|LA Lancashire|LC Leicester|LD Leeds|LL Lincolnshire|LP Liverpool|LT Leicestershire|MA Manchester|MB Middlesbrough|ME Medway|MK Milton Keynes|MM Monmouthshire|MT Merthyr Tydfil|N2 North Northamptonshire|N3 West Northamptonshire|NC North East Lincolnshire|ND Northumberland|NE Newport|NG Nottingham|NI North Lincolnshire|NK Norfolk|NP Neath Port Talbot|NS North Somerset|NT Nottinghamshire|NW Newcastle upon Tyne|NY North Yorkshire|OH Oldham|ON Oxfordshire|PB Pembrokeshire|PE Peterborough|PO Portsmouth|PW Powys|PY Plymouth|RB Redbridge|RC Redcar and Cleveland|RD Rochdale|RG Reading|RH Rhondda Cynon Taf|RL Rutland|RO Rotherham|SA Sandwell|SC Salford|SD Swindon|SE Sefton|SF Staffordshire|SG South Gloucestershire|SH Shropshire|SK Suffolk|SM Stockton-on-Tees|SN St Helens|SO Southampton|SP Sheffield|SQ Solihull|SS Swansea|ST Somerset|SU Surrey|SV Sunderland|SY South Tyneside|SZ Sutton|TB Torbay|TF Torfaen|TR Trafford|TS Tameside|TU Thurrock|VG Vale of Glamorgan|W1 Westmorland and Furness|WA Walsall|WB West Berkshire|WC Windsor and Maidenhead|WE Wakefield|WF Waltham Forest|WG Warrington|WH Wolverhampton|WJ Wokingham|WK Warwickshire|WN Wigan|WO Worcestershire|WP Telford and Wrekin|WR Wirral|WS West Sussex|WT Wiltshire|WX Wrexham|YK York|YT Slough|YY Stockport".split("|").map((x) => [x.slice(0, 2), x.slice(3)]);
+const norm = (t) => String(t).toLowerCase().replace(/&/g, "and").replace(/\b(city|county|borough|district|metropolitan|royal) of\b|\b(council|county|city|borough|unitary authority|national park)\b/g, "").replace(/[^a-z]+/g, " ").trim();
+const AUTH_BY_NAME = new Map(AUTH.map(([c, n]) => [norm(n), c]));
+AUTH_BY_NAME.set("cumberland", "CU"); AUTH_BY_NAME.set("cumbria", "CU");  // Cumbria's data still covers Cumberland
+const PARKS = { L1: ["CU", "W1"], B1: ["PW", "MM", "CT", "RH", "MT", "BG", "TF"] };  // national parks publish separately
+const AUTH_NAME = new Map(AUTH);
 const rowRenderer = L.canvas({ padding: 0.5 });
-const rowTiles = new Map();  // key -> "loading" | "done" | "missing"
-const rowSeen = new Set();   // feature names already drawn
-let rowFailed = 0;
-S.rowOn = S.rowOn ?? true; S.rowCounty = S.rowCounty || "SK";
+const rowTiles = new Map(), rowSeen = new Set();
+S.rowOn = S.rowOn ?? true;
+try { indexedDB.deleteDatabase("walkplanner"); } catch (e) {}  // files loaded by hand in earlier versions are no longer needed
 
 function addRowGeo(geo) {
-  let n = 0;
   (geo.features || []).forEach((f) => {
     const pr = f.properties || {};
     const desc = String(pr.description ?? pr.desc ?? Object.values(pr).find((v) => typeof v === "string" && /^(Fo|Br|Re|BO)\|/.test(v)) ?? "");
-    const code = desc.slice(0, 2), t = ROW_TYPES[code] || ROW_TYPES.Fo;
-    const id = String(pr.name ?? "") + "|" + desc;
+    const t = ROW_TYPES[desc.slice(0, 2)] || ROW_TYPES.Fo, id = String(pr.name ?? "") + "|" + desc;
     if (rowSeen.has(id)) return; rowSeen.add(id);
     const g = f.geometry; if (!g) return;
     const lines = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
     lines.forEach((ln) => L.polyline(ln.map((c) => [c[1], c[0]]), { renderer: rowRenderer, color: t[1], weight: 3, opacity: 0.85, dashArray: t[2], interactive: false }).addTo(rowGroup));
-    n++;
   });
-  return n;
+}
+
+// Which council covers a point? Asked of OpenStreetMap's Nominatim (at most one request a second), remembered in this browser.
+let authCache = {};
+try { authCache = JSON.parse(localStorage.getItem("wp-auth") || "{}"); } catch (e) {}
+let lastAsk = 0;
+async function authorityAt(lat, lon) {
+  const key = (Math.round(lat * 20) / 20).toFixed(2) + "," + (Math.round(lon * 20) / 20).toFixed(2);
+  if (key in authCache) return authCache[key];
+  const wait = 1100 - (Date.now() - lastAsk); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastAsk = Date.now();
+  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1&accept-language=en`);
+  const j = await r.json(), ad = j.address || {};
+  const found = [];
+  for (const v of [ad.county, ad.state_district, ad.city, ad.town, ad.municipality, ad.city_district, ad.borough, ad.region]) {
+    const c = v && AUTH_BY_NAME.get(norm(v)); if (c && !found.includes(c)) found.push(c);
+  }
+  authCache[key] = found;
+  try { localStorage.setItem("wp-auth", JSON.stringify(authCache)); } catch (e) {}
+  return found;
 }
 
 const tileName = (lon10, lat10, code) => `${String(Math.abs(lon10)).padStart(2, "0")}${lon10 < 0 ? "W" : "E"}${String(lat10).padStart(3, "0")}${code}.json`;
+let rowRun = 0;
 async function loadRowView() {
   if (!S.rowOn) return;
   if (map.getZoom() < 12) { rowMsg("Zoom in to see rights of way."); return; }
-  const b = map.getBounds(), cc = S.rowCounty.toUpperCase().replace(/[^A-Z]/g, "");
+  const run = ++rowRun, b = map.getBounds(), c = b.getCenter();
+  const probes = [c, b.getNorthWest(), b.getNorthEast(), b.getSouthWest(), b.getSouthEast()];
+  const auths = new Set();
+  for (const p of probes) {
+    try { (await authorityAt(p.lat, p.lng)).forEach((a) => auths.add(a)); } catch (e) {}
+    if (run !== rowRun) return;  // map moved on; a newer load will take over
+  }
+  for (const [park, within] of Object.entries(PARKS)) if (within.some((a) => auths.has(a))) auths.add(park);
+  if (!auths.size) { rowMsg("No council rights-of-way data is available for this area."); return; }
+  rowMsg("Showing rights of way for " + [...auths].filter((a) => !(a in PARKS)).map((a) => AUTH_NAME.get(a)).join(", ") + ".");
   const jobs = [];
-  for (let x = Math.floor(b.getWest() * 10); x <= Math.floor(b.getEast() * 10); x++)
-    for (let y = Math.floor(b.getSouth() * 10); y <= Math.floor(b.getNorth() * 10); y++)
-      for (const code of Object.keys(ROW_TYPES)) {
-        const key = `${cc}/${tileName(x, y, code)}`;
-        if (!rowTiles.has(key)) { rowTiles.set(key, "loading"); jobs.push(key); }
-      }
-  if (!jobs.length) return;
-  rowMsg("Loading rights of way…");
-  const run = async () => {
+  for (const cc of auths)
+    for (let x = Math.floor(b.getWest() * 10); x <= Math.floor(b.getEast() * 10); x++)
+      for (let y = Math.floor(b.getSouth() * 10); y <= Math.floor(b.getNorth() * 10); y++)
+        for (const code of Object.keys(ROW_TYPES)) {
+          const key = `${cc}/${tileName(x, y, code)}`;
+          if (!rowTiles.has(key)) { rowTiles.set(key, 1); jobs.push(key); }
+        }
+  const worker = async () => {
     while (jobs.length) {
       const key = jobs.shift();
-      try {
-        const r = await fetch(`https://www.rowmaps.com/jsons/${key}`);
-        if (!r.ok) { rowTiles.set(key, "missing"); continue; }
-        addRowGeo(await r.json()); rowTiles.set(key, "done");
-      } catch (e) { rowTiles.delete(key); rowFailed++; }
+      try { const r = await fetch(`https://www.rowmaps.com/jsons/${key}`); if (r.ok) addRowGeo(await r.json()); }
+      catch (e) { rowTiles.delete(key); }  // try again next time the map moves
     }
   };
-  await Promise.all([run(), run(), run()]);
-  rowMsg(rowFailed ? "Couldn't load rights of way directly from rowmaps. Download the county files (e.g. mutated1.json to mutated4.json) and use Load files below." : "");
+  await Promise.all([worker(), worker(), worker()]);
 }
 const rowMsg = (t) => { const el = $("#rowMsg"); if (el) el.textContent = t; };
 
-// downloaded files are kept in this browser (IndexedDB) so they survive reloads
-const idb = () => new Promise((res, rej) => { const r = indexedDB.open("walkplanner", 1); r.onupgradeneeded = () => r.result.createObjectStore("row"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-async function idbAll() { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction("row").objectStore("row").getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }); } catch (e) { return []; } }
-async function idbPut(k, v) { try { const db = await idb(); db.transaction("row", "readwrite").objectStore("row").put(v, k); } catch (e) {} }
-async function idbClear() { try { const db = await idb(); db.transaction("row", "readwrite").objectStore("row").clear(); } catch (e) {} }
-
 $("#rowOn").checked = S.rowOn;
-$("#rowOn").onchange = (e) => { S.rowOn = e.target.checked; save(); if (S.rowOn) { map.addLayer(rowGroup); loadRowView(); } else map.removeLayer(rowGroup); };
-$("#rowCounty").value = S.rowCounty;
-$("#rowCounty").onchange = (e) => { S.rowCounty = e.target.value.trim() || "SK"; save(); loadRowView(); };
-$("#rowFiles").onchange = async (e) => {
-  let n = 0;
-  for (const f of e.target.files) {
-    try { const txt = await f.text(); n += addRowGeo(JSON.parse(txt)); await idbPut(f.name, txt); }
-    catch (err) { rowMsg(`Couldn't read ${f.name}.`); }
-  }
-  rowMsg(`${n} paths added and saved in this browser.`); e.target.value = "";
-};
-$("#rowClear").onclick = async () => { await idbClear(); rowGroup.clearLayers(); rowSeen.clear(); rowTiles.clear(); rowMsg("Saved rights-of-way files removed."); loadRowView(); };
+$("#rowOn").onchange = (e) => { S.rowOn = e.target.checked; save(); if (S.rowOn) { map.addLayer(rowGroup); loadRowView(); } else { map.removeLayer(rowGroup); rowMsg(""); } };
 map.on("moveend", loadRowView);
 if (!S.rowOn) map.removeLayer(rowGroup);
-idbAll().then((all) => { all.forEach((txt) => { try { addRowGeo(JSON.parse(txt)); } catch (e) {} }); });
 
 if (S.pts.length) { route(); $("#fit").onclick(); } else draw();
 setTimeout(loadRowView, 500);
