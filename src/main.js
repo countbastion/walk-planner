@@ -25,7 +25,7 @@ const SAMPLE = {
   ],
 };
 
-let S = { name: "My walk", loop: false, profile: "row", layer: "topo", units: "mi", target: 18, pts: [] };
+let S = { name: "My walk", loop: false, profile: "row", routeColour: "#1864ab", layer: "topo", units: "mi", target: 18, pts: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem("walkplanner") || "{}")); } catch (e) {}
 if (!S.v2) { S.profile = "row"; S.v2 = 1; }  // switch existing users to the rights-of-way profile once
 const save = () => { try { localStorage.setItem("walkplanner", JSON.stringify(S)); } catch (e) {} };
@@ -117,9 +117,11 @@ const fmt = (m) => S.units === "mi" ? (m / MI).toFixed(1) + " mi" : (m / 1000).t
 function draw() {
   routeGroup.clearLayers(); markerGroup.clearLayers();
   legs.forEach((leg, i) => {
-    const line = L.polyline(leg.coords.map((c) => [c[1], c[0]]), leg.ok
-      ? { color: "#d9480f", weight: 5, opacity: 0.9 }
-      : { color: "#555", weight: 3, dashArray: "6 8", opacity: 0.8 }).addTo(routeGroup);
+    const ll = leg.coords.map((c) => [c[1], c[0]]);
+    L.polyline(ll, { color: "#fff", weight: leg.ok ? 10 : 7, opacity: 0.9, interactive: false }).addTo(routeGroup); // white halo so the route stands out from mapped paths
+    const line = L.polyline(ll, leg.ok
+      ? { color: S.routeColour, weight: 6, opacity: 1 }
+      : { color: S.routeColour, weight: 4, dashArray: "6 8", opacity: 0.7 }).addTo(routeGroup);
     line.on("click", (e) => { L.DomEvent.stop(e); snapshot(); S.pts.splice(i + 1, 0, mkPt(e.latlng.lat, e.latlng.lng, "")); changed(); });
   });
   S.pts.forEach((p, i) => {
@@ -222,7 +224,7 @@ function profile() {
   const maxD = pts[pts.length - 1][0], lo = Math.min(...pts.map((p) => p[1])), hi = Math.max(...pts.map((p) => p[1]));
   const x = (v) => 34 + (v / maxD) * (W - 40), y = (v) => H - 18 - ((v - lo) / Math.max(hi - lo, 10)) * (H - 30);
   ctx.beginPath(); ctx.moveTo(x(0), H - 18); pts.forEach((p) => ctx.lineTo(x(p[0]), y(p[1]))); ctx.lineTo(x(maxD), H - 18);
-  ctx.fillStyle = "rgba(217,72,15,.25)"; ctx.fill(); ctx.strokeStyle = "#d9480f"; ctx.stroke();
+  ctx.globalAlpha = 0.25; ctx.fillStyle = S.routeColour; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = S.routeColour; ctx.stroke();
   ctx.fillStyle = getComputedStyle(c).color; ctx.font = "12px sans-serif";
   ctx.fillText(Math.round(hi) + " m", 2, y(hi) + 4); ctx.fillText(Math.round(lo) + " m", 2, y(lo)); ctx.fillText(fmt(maxD), W - 52, H - 3);
 }
@@ -252,6 +254,7 @@ $("#gridForm").addEventListener("submit", (e) => {
 // settings
 $("#layer").value = S.layer; $("#layer").onchange = (e) => setLayer(e.target.value);
 $("#prof").value = S.profile; $("#prof").onchange = (e) => { S.profile = e.target.value; changed(); };
+$("#colour").value = S.routeColour; $("#colour").onchange = (e) => { S.routeColour = e.target.value; save(); draw(); };
 $("#units").value = S.units; $("#units").onchange = (e) => { S.units = e.target.value; save(); draw(); };
 $("#target").value = S.target; $("#target").oninput = (e) => { S.target = e.target.value; save(); stats(); };
 $("#name").value = S.name; $("#name").oninput = (e) => { S.name = e.target.value; save(); };
@@ -284,10 +287,10 @@ $("#import").onchange = async (e) => {
   const read = (sel) => [...doc.getElementsByTagName(sel)].map((n) => ({ lat: +n.getAttribute("lat"), lon: +n.getAttribute("lon"), name: n.getElementsByTagName("name")[0]?.textContent || "", info: (n.getElementsByTagName("desc")[0]?.textContent || "").replace(/^\s*[A-Z]{2}\s?[\d ]+\s*(\n|$)/, "").trim() }));
   const wpt = read("wpt"), rte = read("rtept"), trk = read("trkpt");
   refGroup.clearLayers();
-  if (trk.length) L.polyline(trk.map((p) => [p.lat, p.lon]), { color: "#1c7ed6", weight: 4, opacity: 0.6 }).addTo(refGroup);
+  if (trk.length) L.polyline(trk.map((p) => [p.lat, p.lon]), { color: "#495057", weight: 4, opacity: 0.6, dashArray: "2 6" }).addTo(refGroup);
   const use = wpt.length ? wpt : rte;
   if (use.length) { snapshot(); S.pts = use.map((p) => mkPt(p.lat, p.lon, p.name, p.info)); changed(); }
-  $("#importMsg").textContent = `${use.length} waypoints loaded${trk.length ? `, plus a ${trk.length}-point track shown in blue for comparison` : ""}.`;
+  $("#importMsg").textContent = `${use.length} waypoints loaded${trk.length ? `, plus a ${trk.length}-point track shown as a grey dotted line for comparison` : ""}.`;
   const b = (use.length ? use : trk).map((p) => [p.lat, p.lon]); if (b.length) map.fitBounds(b, { padding: [40, 40] });
   e.target.value = "";
 };
