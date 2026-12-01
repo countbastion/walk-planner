@@ -475,6 +475,58 @@ async function loadRowView() {
 }
 const rowMsg = (t) => { const el = $("#rowMsg"); if (el) el.textContent = t; };
 
+// ---- council glossary; the site owner can switch councils on and off (commits data/authorities.txt)
+const REPO = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] + "/" + (location.pathname.split("/")[1] || "walk-planner") : "countbastion/walk-planner";
+const GH = `https://api.github.com/repos/${REPO}/contents/data/authorities.txt`;
+let ghKey = ""; try { ghKey = localStorage.getItem("wp-gh-key") || ""; } catch (e) {}
+let cText = "", cSha = "", cOn = new Set(), cWant = new Set(), cReady = new Set();
+const cLine = /^(#\s*)?([A-Z0-9]{2})\s+(.+)$/;
+const b64d = (b) => decodeURIComponent(escape(atob(b.replace(/\n/g, "")))), b64e = (t) => btoa(unescape(encodeURIComponent(t)));
+const ghHead = () => ({ Authorization: "Bearer " + ghKey, Accept: "application/vnd.github+json" });
+async function loadCouncils() {
+  try {
+    if (ghKey) { const j = await (await fetch(GH + "?t=" + Date.now(), { headers: ghHead(), cache: "no-store" })).json(); if (!j.content) throw new Error(j.message || "no access"); cText = b64d(j.content); cSha = j.sha; }
+    else cText = await (await fetch("data/authorities.txt", { cache: "no-store" })).text();
+  } catch (e) { cMsg("Couldn't read the council list" + (ghKey ? " with that key (" + e.message + ")." : ".")); cText = ""; }
+  cOn = new Set(cText.split("\n").map((l) => l.trim().match(cLine)).filter((m) => m && !m[1]).map((m) => m[2]));
+  cWant = new Set(cOn);
+  try { cReady = new Set(await (await fetch("data/row/index.json", { cache: "no-store" })).json()); } catch (e) {}
+  renderCouncils();
+}
+const cMsg = (t) => { $("#cMsg").textContent = t; };
+function renderCouncils() {
+  const q = norm($("#cSearch").value), owner = !!ghKey;
+  const list = AUTH.slice().sort((a, b) => a[1].localeCompare(b[1])).filter(([c, n]) => !q || norm(n).includes(q) || c.toLowerCase() === q);
+  $("#cSum").textContent = `Councils included (${cOn.size} of ${AUTH.length})`;
+  $("#cList").innerHTML = list.map(([c, n]) => {
+    const on = cWant.has(c), note = cOn.has(c) && !cReady.has(c) ? "being added" : cWant.has(c) !== cOn.has(c) ? (on ? "will be added" : "will be removed") : "";
+    return `<li><label><input type="checkbox" data-c="${c}" ${on ? "checked" : ""} ${owner ? "" : "disabled"}> ${esc(n)} ${note ? `<small>${note}</small>` : ""}<code>${c}</code></label></li>`;
+  }).join("") || `<li class="muted" style="padding:10px">No council matches that.</li>`;
+  $("#cOwner").hidden = !owner; $("#cIam").hidden = owner; $("#cKeyBox").hidden = true;
+  if (!owner && !$("#cMsg").textContent) cMsg("Ticked councils have rights of way on the map. Ask the site's organiser to add others.");
+}
+$("#cSearch").addEventListener("input", renderCouncils);
+$("#cList").addEventListener("change", (e) => { const c = e.target.dataset.c; if (!c) return; e.target.checked ? cWant.add(c) : cWant.delete(c); cMsg(""); renderCouncils(); });
+$("#cIam").onclick = () => { $("#cKeyBox").hidden = false; $("#cIam").hidden = true; $("#cKey").focus(); };
+$("#cKeySave").onclick = () => { ghKey = $("#cKey").value.trim(); if (!ghKey) return; try { localStorage.setItem("wp-gh-key", ghKey); } catch (e) {} $("#cKey").value = ""; cMsg("Key saved. Tick or untick councils, then Save changes."); loadCouncils(); };
+$("#cForget").onclick = () => { ghKey = ""; try { localStorage.removeItem("wp-gh-key"); } catch (e) {} cMsg("Key removed from this browser."); loadCouncils(); };
+$("#cSave").onclick = async () => {
+  const add = [...cWant].filter((c) => !cOn.has(c)), del = [...cOn].filter((c) => !cWant.has(c));
+  if (!add.length && !del.length) { cMsg("Nothing has changed."); return; }
+  const text = cText.split("\n").map((l) => { const m = l.trim().match(cLine); return m ? (cWant.has(m[2]) ? "" : "# ") + m[2] + "  " + m[3] : l; }).join("\n");
+  const names = (l) => l.map((c) => AUTH_NAME.get(c)).join(", ");
+  const msg = [add.length ? "Add " + names(add) : "", del.length ? "Remove " + names(del) : ""].filter(Boolean).join("; ") + " (rights of way)";
+  cMsg("Saving…");
+  try {
+    const r = await fetch(GH, { method: "PUT", headers: ghHead(), body: JSON.stringify({ message: msg, content: b64e(text), sha: cSha }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.message || r.status);
+    cMsg("Saved. " + (add.length ? "Paths for " + names(add) + " will appear in about 5 minutes; reload then." : "Change will take effect in a few minutes."));
+    cText = text; cSha = j.content.sha; cOn = new Set(cWant); renderCouncils();
+  } catch (e) { cMsg("Couldn't save: " + e.message + ". Check the key has Contents read and write access to " + REPO + "."); }
+};
+$("#councils").addEventListener("toggle", () => { if ($("#councils").open && !cText) loadCouncils(); });
+$("#cSum").textContent = "Councils included";
+
 $("#rowOn").checked = S.rowOn;
 $("#rowOn").onchange = (e) => { S.rowOn = e.target.checked; save(); if (S.rowOn) { map.addLayer(rowGroup); loadRowView(); } else { map.removeLayer(rowGroup); rowMsg(""); } };
 map.on("moveend", loadRowView);

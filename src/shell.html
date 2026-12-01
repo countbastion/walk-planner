@@ -56,6 +56,12 @@ h3{font-size:15px;margin:16px 0 4px}
 .leaflet-control-attribution{font-size:10px}
 label.full{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
 #saved{list-style:none;margin:0;padding:0}
+#councils summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--acc)}
+#cList{list-style:none;margin:0;padding:0;max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:10px}
+#cList li{border-bottom:1px solid var(--line)}#cList li:last-child{border:0}
+#cList label{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:44px}
+#cList code{font-size:13px;color:var(--mut);margin-left:auto}#cList small{color:var(--acc);font-size:12px}
+#cAdmin .lnk{border:0;background:none;color:var(--mut);font:inherit;font-size:13px;text-decoration:underline;padding:8px 0;cursor:pointer}
 #saved li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 #saved li.cur b::after{content:" · open now";font-weight:400;color:var(--mut);font-size:13px}
 #saved .t{flex:1}#saved small{display:block;color:var(--mut);font-size:13px}
@@ -123,6 +129,19 @@ body.viewmode .edit-only,body.viewmode #pts [data-a=del],body.viewmode #pts .lnk
     <div class="row"><label class="b"><input type="checkbox" id="rowOn"> Show rights of way</label></div>
     <div class="legend"><span style="--c:#c2255c">Footpath</span><span style="--c:#2b8a3e">Bridleway</span><span style="--c:#e8590c">Restricted byway</span><span style="--c:#6741d9">Byway (BOAT)</span></div>
     <p id="rowMsg" class="muted"></p>
+    <details id="councils"><summary id="cSum">Councils included</summary>
+      <input id="cSearch" type="search" placeholder="Search councils or codes" aria-label="Search councils" style="width:100%;margin:8px 0">
+      <ul id="cList"></ul>
+      <div id="cAdmin">
+        <p id="cMsg" class="muted"></p>
+        <div id="cOwner" hidden class="row"><button class="b p" id="cSave">Save changes</button><button class="b" id="cForget">Forget key</button></div>
+        <button class="lnk" id="cIam">I look after this site</button>
+        <div id="cKeyBox" hidden>
+          <p class="muted">Paste a GitHub fine-grained access token for this repository with <b>Contents: Read and write</b> permission. It is kept only in this browser.</p>
+          <div class="row"><input id="cKey" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub token" style="flex:1"><button class="b p" id="cKeySave">Use key</button></div>
+        </div>
+      </div>
+    </details>
     <p class="muted">Loaded automatically for the area on screen. Scotland has a general right of responsible access instead, so it has no equivalent. Data provided by the relevant councils under the Open Government Licence, via rowmaps.com. Contains Ordnance Survey data © Crown copyright and database right. This is not the legal Definitive Map.</p>
     <h3>Files</h3>
     <div class="row">

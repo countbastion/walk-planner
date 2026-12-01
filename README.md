@@ -31,7 +31,8 @@ Edit the files in `src/`, then run `./build.sh` to rebuild the self-contained `i
 
 rowmaps.com doesn't allow other websites to read its files, so this site keeps its own copy in
 `data/row/`. `data/authorities.txt` lists every council rowmaps covers; the ones without a `#` in
-front are included. To add a council, open that file on GitHub, click the pencil (Edit), delete
-the `#` at the start of its line and commit. The GitHub Action in `.github/workflows/update-row.yml`
+front are included. The easiest way to change it is in the app: More → Councils included → "I look after this site",
+then paste a GitHub fine-grained token for this repository with Contents read and write access.
+You can also edit the file on GitHub: delete the `#` at the start of a council's line and commit. The GitHub Action in `.github/workflows/update-row.yml`
 then downloads its data within a few minutes. It also refreshes every included council each
 quarter, and can be run by hand from the Actions tab.

@@ -58,5 +58,8 @@ for code in codes():
     if n:
         done.append(code)
 os.makedirs(OUT, exist_ok=True)
+for d in os.listdir(OUT):  # councils switched off: remove their data to keep the site small
+    if os.path.isdir(os.path.join(OUT, d)) and d not in done:
+        shutil.rmtree(os.path.join(OUT, d)); print(f"{d}: removed")
 json.dump(sorted(done), open(os.path.join(OUT, "index.json"), "w"))
 print(f"Total {total/1e6:.1f} MB for {len(done)} councils")
