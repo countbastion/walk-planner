@@ -25,7 +25,7 @@ const SAMPLE = {
   ],
 };
 
-let S = { name: "My walk", loop: false, profile: "row", routeColour: "#1864ab", layer: "topo", units: "mi", target: 18, pts: [] };
+let S = { name: "My walk", loop: false, profile: "row", routeColour: "#1864ab", routeWidth: 6, layer: "topo", units: "mi", target: 18, pts: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem("walkplanner") || "{}")); } catch (e) {}
 if (!S.v2) { S.profile = "row"; S.v2 = 1; }  // switch existing users to the rights-of-way profile once
 const save = () => { try { localStorage.setItem("walkplanner", JSON.stringify(S)); } catch (e) {} };
@@ -118,10 +118,12 @@ function draw() {
   routeGroup.clearLayers(); markerGroup.clearLayers();
   legs.forEach((leg, i) => {
     const ll = leg.coords.map((c) => [c[1], c[0]]);
-    L.polyline(ll, { color: "#fff", weight: leg.ok ? 10 : 7, opacity: 0.9, interactive: false }).addTo(routeGroup); // white halo so the route stands out from mapped paths
+    const w = +S.routeWidth || 6, lw = leg.ok ? w : Math.max(2, w - 2);
+    L.polyline(ll, { color: "#fff", weight: lw + 4, opacity: 0.9, interactive: false }).addTo(routeGroup); // white halo so the route stands out from mapped paths
     const line = L.polyline(ll, leg.ok
-      ? { color: S.routeColour, weight: 6, opacity: 1 }
-      : { color: S.routeColour, weight: 4, dashArray: "6 8", opacity: 0.7 }).addTo(routeGroup);
+      ? { color: S.routeColour, weight: lw, opacity: 1 }
+      : { color: S.routeColour, weight: lw, dashArray: "6 8", opacity: 0.7 }).addTo(routeGroup);
+    if (lw < 8) L.polyline(ll, { opacity: 0, weight: 16 }).on("click", (e) => line.fire("click", e)).addTo(routeGroup); // wider invisible line keeps thin routes easy to tap
     line.on("click", (e) => { L.DomEvent.stop(e); snapshot(); S.pts.splice(i + 1, 0, mkPt(e.latlng.lat, e.latlng.lng, "")); changed(); });
   });
   S.pts.forEach((p, i) => {
@@ -255,6 +257,8 @@ $("#gridForm").addEventListener("submit", (e) => {
 $("#layer").value = S.layer; $("#layer").onchange = (e) => setLayer(e.target.value);
 $("#prof").value = S.profile; $("#prof").onchange = (e) => { S.profile = e.target.value; changed(); };
 $("#colour").value = S.routeColour; $("#colour").onchange = (e) => { S.routeColour = e.target.value; save(); draw(); };
+$("#width").value = S.routeWidth; $("#width").oninput = (e) => { S.routeWidth = +e.target.value; $("#widthOut").textContent = S.routeWidth; save(); draw(); };
+$("#widthOut").textContent = S.routeWidth;
 $("#units").value = S.units; $("#units").onchange = (e) => { S.units = e.target.value; save(); draw(); };
 $("#target").value = S.target; $("#target").oninput = (e) => { S.target = e.target.value; save(); stats(); };
 $("#name").value = S.name; $("#name").oninput = (e) => { S.name = e.target.value; save(); };
