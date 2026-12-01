@@ -22,7 +22,8 @@ def rnd(c):
 def slim(geo):
     feats = []
     for f in geo.get("features", []):
-        pr, g = f.get("properties") or {}, f.get("geometry")
+        pr = {k.lower(): v for k, v in (f.get("properties") or {}).items()}  # rowmaps uses Name / Description
+        g = f.get("geometry")
         if not g or g.get("type") not in ("LineString", "MultiLineString"):
             continue
         desc = str(pr.get("description") or pr.get("desc") or "")

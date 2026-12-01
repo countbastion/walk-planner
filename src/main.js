@@ -323,8 +323,8 @@ try { indexedDB.deleteDatabase("walkplanner"); } catch (e) {}  // files loaded b
 function addRowGeo(geo) {
   (geo.features || []).forEach((f) => {
     const pr = f.properties || {};
-    const desc = String(pr.description ?? pr.desc ?? Object.values(pr).find((v) => typeof v === "string" && /^(Fo|Br|Re|BO)\|/.test(v)) ?? "");
-    const t = ROW_TYPES[desc.slice(0, 2)] || ROW_TYPES.Fo, id = String(pr.name ?? "") + "|" + desc;
+    const desc = String(pr.description ?? pr.Description ?? pr.desc ?? Object.values(pr).find((v) => typeof v === "string" && /^(Fo|Br|Re|BO)\|/.test(v)) ?? "");
+    const t = ROW_TYPES[desc.slice(0, 2)] || ROW_TYPES.Fo, id = String(pr.name ?? pr.Name ?? "") + "|" + desc + "|" + JSON.stringify(f.geometry?.coordinates?.[0] ?? "");
     if (rowSeen.has(id)) return; rowSeen.add(id);
     const g = f.geometry; if (!g) return;
     const lines = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
