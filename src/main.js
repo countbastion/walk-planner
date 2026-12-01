@@ -202,7 +202,7 @@ function list() {
     const leg = i > 0 ? legs[i - 1] : null; if (leg) cum += leg.dist;
     return `<li><span class="n">${i === 0 ? "S" : i}</span><div class="t"><b>${esc(p.name || "Waypoint " + i)}</b>
       <small>${esc(p.grid)}${leg ? ` · leg ${fmt(leg.dist)} · total ${fmt(cum)}` : ""}</small>${p.info ? `<details><summary>About this place</summary><p>${esc(p.info)}</p></details>` : ""}</div>
-      <button data-a="up" data-i="${i}" aria-label="Move up">↑</button><button data-a="go" data-i="${i}" aria-label="Show on map">◎</button><button data-a="del" data-i="${i}" aria-label="Delete">✕</button></li>`;
+      <button data-a="go" data-i="${i}" aria-label="Show on map">◎</button><button data-a="del" data-i="${i}" aria-label="Delete">✕</button></li>`;
   }).join("") + (S.loop && S.pts.length > 2 ? `<li class="muted"><span class="n">S</span><div class="t">Back to start<small>leg ${fmt(legs[legs.length - 1]?.dist || 0)}</small></div></li>` : "")
     : `<li class="muted">No waypoints yet. Tap the map, or add a grid reference below.</li>`;
 }
@@ -212,7 +212,6 @@ $("#pts").addEventListener("click", (e) => {
   if (b.dataset.a === "go") { map.setView([S.pts[i].lat, S.pts[i].lon], 15); sheet(false); return; }
   snapshot();
   if (b.dataset.a === "del") S.pts.splice(i, 1);
-  if (b.dataset.a === "up" && i > 0) [S.pts[i - 1], S.pts[i]] = [S.pts[i], S.pts[i - 1]];
   changed();
 });
 
