@@ -28,7 +28,7 @@ const SAMPLE = {
 let S = { name: "My walk", loop: false, profile: "row", routeColour: "#1864ab", routeWidth: 6, layer: "topo", units: "mi", target: 18, pts: [] };
 try { Object.assign(S, JSON.parse(localStorage.getItem("walkplanner") || "{}")); } catch (e) {}
 if (!S.v2) { S.profile = "row"; S.v2 = 1; }  // switch existing users to the rights-of-way profile once
-const save = () => { try { localStorage.setItem("walkplanner", JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { localStorage.setItem("walkplanner", JSON.stringify(S)); } catch (e) {} saveStateUI(); };
 const history = [];
 const snapshot = () => { history.push(JSON.stringify(S.pts)); if (history.length > 50) history.shift(); };
 
@@ -227,7 +227,7 @@ function applyMode() {
   const ed = editable();
   document.body.classList.toggle("viewmode", !ed);
   $("#modeEdit").setAttribute("aria-pressed", ed); $("#modeView").setAttribute("aria-pressed", !ed);
-  $("#undo").disabled = !ed; $("#clear").disabled = !ed; $("#reverse").disabled = !ed;
+  $("#undo").disabled = !ed; $("#reverse").disabled = !ed;
   $("#helpEdit").hidden = !ed; $("#helpView").hidden = ed;
   if (!ed) editing = -1;
   map.closePopup(); save(); draw();
@@ -236,7 +236,6 @@ $("#modeEdit").onclick = () => { S.mode = "modify"; applyMode(); };
 $("#modeView").onclick = () => { S.mode = "view"; applyMode(); };
 map.on("click", (e) => { if (!editable()) return; snapshot(); S.pts.push(mkPt(e.latlng.lat, e.latlng.lng, "")); changed(); });
 $("#undo").onclick = () => { if (!editable() || !history.length) return; S.pts = JSON.parse(history.pop()); changed(); };
-$("#clear").onclick = () => { if (!editable() || !S.pts.length) return; snapshot(); S.pts = []; changed(); };
 $("#reverse").onclick = () => { if (!editable()) return; snapshot(); S.pts.reverse(); changed(); };
 $("#loop").checked = S.loop; $("#loop").onchange = (e) => { S.loop = e.target.checked; changed(); };
 $("#fit").onclick = () => { if (S.pts.length) map.fitBounds(S.pts.map((p) => [p.lat, p.lon]), { padding: [40, 40] }); };
@@ -262,11 +261,62 @@ $("#units").value = S.units; $("#units").onchange = (e) => { S.units = e.target.
 $("#target").value = S.target; $("#target").oninput = (e) => { S.target = e.target.value; save(); stats(); };
 $("#name").value = S.name; $("#name").oninput = (e) => { S.name = e.target.value; save(); };
 
-$("#sample").onclick = () => {
-  snapshot(); S.name = SAMPLE.name; S.loop = SAMPLE.loop; $("#loop").checked = true; $("#name").value = S.name;
-  S.pts = SAMPLE.pts.map(([n, g, info]) => { const [lat, lon] = OSGB.toLatLon(...OSGB.parseGridRef(g)); return mkPt(lat, lon, n, info); });
-  changed(); $("#fit").onclick(); sheet(false);
+// ---- saved routes (kept in this browser)
+let routes = null;
+try { routes = JSON.parse(localStorage.getItem("wp-routes")); } catch (e) {}
+const keep = () => { try { localStorage.setItem("wp-routes", JSON.stringify(routes)); } catch (e) {} };
+const snap = (r) => JSON.stringify([r.name, !!r.loop, r.pts.map((p) => [+p.lat.toFixed(6), +p.lon.toFixed(6), p.name || "", p.info || ""])]);
+const totalDist = () => legs.reduce((t, l) => t + l.dist, 0);
+if (!Array.isArray(routes)) {  // first visit: start with the Suffolk Halls Walk as an example
+  const pts = SAMPLE.pts.map(([n, g, info]) => { const [lat, lon] = OSGB.toLatLon(...OSGB.parseGridRef(g)); return mkPt(lat, lon, n, info); });
+  routes = [{ id: "suffolk-halls", name: SAMPLE.name, loop: SAMPLE.loop, pts, dist: 0, savedAt: Date.now() }];
+  keep();
+}
+const current = () => routes.find((r) => r.id === S.currentId);
+const dirty = () => { const c = current(); return c ? snap(c) !== snap(S) : S.pts.length > 0; };
+function saveStateUI() {
+  const el = $("#saveState"); if (!el) return;
+  try { el.textContent = !S.pts.length ? "" : dirty() ? "Not saved" : "Saved"; } catch (e) {}  // saved routes not loaded yet during start-up
+}
+function renderSaved() {
+  const fmtDate = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  $("#saved").innerHTML = routes.length ? routes.slice().sort((x, y) => y.savedAt - x.savedAt).map((r) => `<li class="${r.id === S.currentId ? "cur" : ""}">
+    <div class="t"><b>${esc(r.name || "Untitled route")}</b><small>${r.pts.length} waypoints${r.dist ? " · " + fmt(r.dist) : ""}${r.loop ? " · circular" : ""} · saved ${fmtDate(r.savedAt)}</small></div>
+    <button data-a="open" data-id="${esc(r.id)}">Open</button><button data-a="rm" data-id="${esc(r.id)}" aria-label="Delete saved route">✕</button></li>`).join("")
+    : `<li class="muted">No saved routes yet. Plan a route, give it a name and tap Save.</li>`;
+  saveStateUI();
+}
+const okToLeave = () => !dirty() || confirm("The current route has changes that aren't saved. Continue anyway?");
+function loadRoute(r) {
+  snapshot();
+  S.name = r.name; S.loop = !!r.loop; S.pts = r.pts.map((p) => ({ ...p })); S.currentId = r ? r.id : null;
+  $("#loop").checked = S.loop; $("#name").value = S.name;
+  changed(); renderSaved();
+  if (S.pts.length) $("#fit").onclick();
+}
+$("#saveRoute").onclick = () => {
+  if (!S.pts.length) { $("#saveState").textContent = "Add some waypoints first."; return; }
+  if (!S.name.trim()) { S.name = "My walk"; $("#name").value = S.name; }
+  let r = current();
+  if (!r) { r = { id: "r" + Date.now().toString(36) }; routes.push(r); S.currentId = r.id; }
+  Object.assign(r, { name: S.name, loop: S.loop, pts: S.pts.map((p) => ({ ...p })), dist: totalDist(), savedAt: Date.now() });
+  keep(); save(); renderSaved();
 };
+$("#newRoute").onclick = () => {
+  if (!okToLeave()) return;
+  snapshot(); S.pts = []; S.name = "New route"; S.loop = false; S.currentId = null;
+  $("#loop").checked = false; $("#name").value = S.name; changed(); renderSaved(); sheet(false);
+};
+$("#saved").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const r = routes.find((x) => x.id === b.dataset.id); if (!r) return;
+  if (b.dataset.a === "open") { if (r.id !== S.currentId && !okToLeave()) return; loadRoute(r); sheet(false); }
+  if (b.dataset.a === "rm" && confirm(`Delete the saved route "${r.name}"? This can't be undone.`)) {
+    routes = routes.filter((x) => x !== r); if (S.currentId === r.id) S.currentId = null; keep(); save(); renderSaved();
+  }
+});
+$("#name").addEventListener("input", saveStateUI);
+
 
 // GPX
 function gpx() {
@@ -416,6 +466,7 @@ map.on("moveend", loadRowView);
 if (!S.rowOn) map.removeLayer(rowGroup);
 
 applyMode();
+renderSaved();
 if (S.pts.length) { route(); $("#fit").onclick(); } else draw();
 setTimeout(loadRowView, 500);
 }

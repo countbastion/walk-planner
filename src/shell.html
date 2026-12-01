@@ -54,6 +54,12 @@ h3{font-size:15px;margin:16px 0 4px}
 #pts .ed textarea{width:100%;margin-top:6px;padding:8px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 #pts details{margin-top:4px}#pts summary{font-size:13px;color:var(--acc);cursor:pointer}#pts details p{margin:4px 0 0;font-size:14px;white-space:pre-wrap}
 .leaflet-control-attribution{font-size:10px}
+label.full{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+#saved{list-style:none;margin:0;padding:0}
+#saved li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+#saved li.cur b::after{content:" · open now";font-weight:400;color:var(--mut);font-size:13px}
+#saved .t{flex:1}#saved small{display:block;color:var(--mut);font-size:13px}
+#saved button{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{min-height:44px;padding:0 16px;border:0;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
@@ -94,11 +100,15 @@ body.viewmode .edit-only,body.viewmode #pts [data-a=del],body.viewmode #pts .lnk
     </form>
   </div>
   <div class="panel" id="more" hidden>
+    <h3>Current route</h3>
+    <label class="full">Route name<input id="name"></label>
+    <div class="row"><button class="b p" id="saveRoute">Save</button><button class="b" id="newRoute">New route</button><span id="saveState" class="muted"></span></div>
+    <h3>Saved routes</h3>
+    <ul id="saved"></ul>
     <h3>Elevation</h3>
     <canvas id="elev"></canvas>
     <h3>Route</h3>
     <div class="grid">
-      <label>Walk name<input id="name"></label>
       <label>Target distance<input id="target" type="number" inputmode="decimal" min="0" step="0.5"></label>
       <label>Routing<select id="prof"><option value="row">Rights of way (recommended)</option><option value="hiking-mountain">Footpaths preferred</option><option value="shortest">Shortest</option><option value="trekking">Quiet lanes and tracks</option></select></label>
       <label>Route colour<select id="colour"><option value="#1864ab">Blue</option><option value="#111111">Black</option><option value="#f5c400">Yellow</option><option value="#0ca678">Teal</option></select></label>
@@ -116,11 +126,8 @@ body.viewmode .edit-only,body.viewmode #pts [data-a=del],body.viewmode #pts .lnk
       <button class="b p" id="export">Export GPX</button>
       <label class="b">Import GPX<input id="import" type="file" accept=".gpx,application/gpx+xml" hidden></label>
       <button class="b" id="reverse">Reverse</button>
-      <button class="b" id="clear">Clear all</button>
     </div>
     <p id="importMsg" class="muted"></p>
-    <h3>Example</h3>
-    <div class="row"><button class="b" id="sample">Load Suffolk Halls Walk</button></div>
     <p class="muted">Routing by BRouter, maps by OpenTopoMap and OpenStreetMap contributors. Rights of way aren't guaranteed, so check the route against a current map before walking.</p>
   </div>
 </div>
