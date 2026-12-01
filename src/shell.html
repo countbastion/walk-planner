@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Walk Planner</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* VOICE practical field tool; IDEA a map case clipped to a rucksack strap; PICTURE the map itself;
+   COLOUR route orange on topo, dark slate sheet; TYPE system UI for legibility outdoors; LAYOUT full-screen map, bottom sheet */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b2024);--ink:light-dark(#1b2024,#eef1f3);--mut:light-dark(#5c666e,#9aa5ad);--line:light-dark(#dfe3e6,#30383e);--acc:#d9480f;--chip:light-dark(#f2f4f5,#252c31)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+#map{position:fixed;inset:0;bottom:var(--sheetH,132px);transition:bottom .2s}
+body.drag #map,body.drag .sheet{transition:none}
+.stats{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;z-index:1000;background:var(--bg);border-radius:14px;padding:8px 14px;box-shadow:0 2px 12px rgba(0,0,0,.25);max-width:calc(100vw - 70px)}
+#dist{font-size:26px;font-weight:700;line-height:1.1}
+.stats small{display:block;color:var(--mut);font-size:13px}
+#tgt{color:var(--acc);font-weight:600}
+.sheet{position:fixed;left:0;right:0;bottom:0;height:var(--sheetH,132px);transition:height .2s;z-index:1000;background:var(--bg);border-radius:16px 16px 0 0;box-shadow:0 -2px 14px rgba(0,0,0,.2);display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+#handle{border:0;background:none;padding:12px 0 10px;cursor:ns-resize;width:100%;touch-action:none;flex:none}
+#handle::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:auto}
+.tabs{display:flex;gap:6px;padding:4px 10px 8px}
+.tabs button{flex:1;min-height:40px;border:0;border-radius:10px;background:var(--chip);color:var(--ink);font:inherit;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.panel{overflow-y:auto;padding:4px 14px 18px;flex:1}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button.b,label.b{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{min-height:0;width:20px;height:20px;accent-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.muted{color:var(--mut);font-size:14px}
+#status{color:var(--acc);font-size:14px;min-height:1.2em;margin:2px 0}
+#pts{list-style:none;margin:0;padding:0}
+#pts li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+#pts .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:700}
+#pts .t{flex:1}#pts small{display:block;color:var(--mut);font-size:13px}
+#pts button{flex:none;width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.grid label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:4px}
+h3{font-size:15px;margin:16px 0 4px}
+#elev{width:100%;height:120px;display:block;color:var(--mut)}
+.pin span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#1b2024;color:#fff;font:700 12px system-ui;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.pin span.start{background:var(--acc)}
+.pop label{display:flex;flex-direction:column;gap:4px;font-size:13px}.pop .row button{flex:1;min-height:40px;border-radius:8px;border:1px solid #ccc;background:#fff;font:inherit}
+.pop .del{color:#c92a2a}
+.pop details{margin:8px 0;border-top:1px solid #ddd;padding-top:6px}.pop summary{font-weight:600;cursor:pointer;min-height:32px;display:flex;align-items:center}
+.pop .info{white-space:pre-wrap;font-size:14px;line-height:1.45;margin:4px 0 8px}
+.pop textarea{font:inherit;font-size:16px;width:100%;border:1px solid #ccc;border-radius:8px;padding:6px}
+.pop .wiki,.wp button{min-height:36px;margin-top:6px;border-radius:8px;border:1px solid #ccc;background:#fff;font:inherit;padding:0 10px}
+.wp{border-top:1px solid #eee;margin-top:8px;padding-top:6px;font-size:14px}.wp p{margin:4px 0}.wp a{margin-right:10px}
+#pts details{margin-top:4px}#pts summary{font-size:13px;color:var(--acc);cursor:pointer}#pts details p{margin:4px 0 0;font-size:14px;white-space:pre-wrap}
+.leaflet-control-attribution{font-size:10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.legend span::before{content:"";display:inline-block;width:22px;height:0;border-top:3px dashed var(--c);vertical-align:middle;margin-right:6px}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+<div class="stats" aria-live="polite"><div id="dist">–</div><small id="asc">Tap the map to start</small><small id="tgt"></small></div>
+
+<div class="sheet">
+  <button id="handle" aria-label="Expand or collapse panel"></button>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="plan">Plan</button>
+    <button role="tab" aria-selected="false" data-tab="points">Waypoints</button>
+    <button role="tab" aria-selected="false" data-tab="more">More</button>
+  </div>
+  <div class="panel" id="plan">
+    <div id="status"></div>
+    <div class="row">
+      <label class="b"><input type="checkbox" id="addMode" checked> Tap to add</label>
+      <label class="b"><input type="checkbox" id="loop"> Loop back</label>
+      <button class="b" id="undo">Undo</button>
+      <button class="b" id="fit">Show all</button>
+    </div>
+    <p class="muted">Tap the map to add waypoints. The route snaps to footpaths and lanes between them. Drag a pin to move it, tap a pin to rename or delete it, and tap the orange line to add a point in the middle.</p>
+  </div>
+  <div class="panel" id="points" hidden>
+    <ul id="pts"></ul>
+    <h3>Add by grid reference</h3>
+    <form id="gridForm" class="grid">
+      <input id="gridIn" placeholder="TM 2226 4991" autocapitalize="characters" aria-label="Grid reference">
+      <input id="gridName" placeholder="Name (optional)" aria-label="Waypoint name">
+      <button class="b p" type="submit">Add</button><span id="gridMsg" class="muted"></span>
+    </form>
+  </div>
+  <div class="panel" id="more" hidden>
+    <h3>Elevation</h3>
+    <canvas id="elev"></canvas>
+    <h3>Route</h3>
+    <div class="grid">
+      <label>Walk name<input id="name"></label>
+      <label>Target distance<input id="target" type="number" inputmode="decimal" min="0" step="0.5"></label>
+      <label>Routing<select id="prof"><option value="hiking-mountain">Footpaths preferred</option><option value="shortest">Shortest</option><option value="trekking">Quiet lanes and tracks</option></select></label>
+      <label>Units<select id="units"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label>
+      <label>Map<select id="layer"><option value="topo">Topographic</option><option value="osm">Street map</option></select></label>
+    </div>
+    <h3>Official rights of way</h3>
+    <div class="row">
+      <label class="b"><input type="checkbox" id="rowOn"> Show rights of way</label>
+      <label class="muted">County code <input id="rowCounty" size="4" maxlength="4" style="width:5em" aria-label="rowmaps county code"></label>
+    </div>
+    <div class="legend"><span style="--c:#c2255c">Footpath</span><span style="--c:#2b8a3e">Bridleway</span><span style="--c:#e8590c">Restricted byway</span><span style="--c:#6741d9">Byway (BOAT)</span></div>
+    <p id="rowMsg" class="muted"></p>
+    <div class="row">
+      <label class="b">Load files<input id="rowFiles" type="file" accept=".json,.geojson,application/json" multiple hidden></label>
+      <button class="b" id="rowClear">Remove saved files</button>
+    </div>
+    <p class="muted">Public rights of way data provided by Suffolk County Council (and other councils) under the Open Government Licence, via rowmaps.com. Contains Ordnance Survey data © Crown copyright and database right. This is not the legal Definitive Map.</p>
+    <h3>Files</h3>
+    <div class="row">
+      <button class="b p" id="export">Export GPX</button>
+      <label class="b">Import GPX<input id="import" type="file" accept=".gpx,application/gpx+xml" hidden></label>
+      <button class="b" id="reverse">Reverse</button>
+      <button class="b" id="clear">Clear all</button>
+    </div>
+    <p id="importMsg" class="muted"></p>
+    <h3>Example</h3>
+    <div class="row"><button class="b" id="sample">Load Suffolk Halls Walk</button></div>
+    <p class="muted">Routing by BRouter, maps by OpenTopoMap and OpenStreetMap contributors. Rights of way aren't guaranteed, so check the route against a current map before walking.</p>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>/*OSGB*/</script>
+<script>/*MAIN*/</script>
+</body>
+</html>
