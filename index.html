@@ -59,6 +59,8 @@ label.full{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(-
 #saved li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 #saved li.cur b::after{content:" · open now";font-weight:400;color:var(--mut);font-size:13px}
 #saved .t{flex:1}#saved small{display:block;color:var(--mut);font-size:13px}
+#saved .ask{font-size:14px;font-weight:600}#saved .danger{background:#c92a2a;border-color:#c92a2a;color:#fff}
+.askbar{border:2px solid var(--acc);border-radius:12px;padding:4px 12px;margin:8px 0}.askbar p{margin:6px 0 0;font-weight:600}
 #saved button{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{min-height:44px;padding:0 16px;border:0;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
@@ -103,6 +105,7 @@ body.viewmode .edit-only,body.viewmode #pts [data-a=del],body.viewmode #pts .lnk
     <h3>Current route</h3>
     <label class="full">Route name<input id="name"></label>
     <div class="row"><button class="b p" id="saveRoute">Save</button><button class="b" id="newRoute">New route</button><span id="saveState" class="muted"></span></div>
+    <div id="leaveAsk" class="askbar" hidden><p>The current route has changes that aren't saved.</p><div class="row"><button class="b p" data-a="save">Save it first</button><button class="b" data-a="discard">Don't save</button><button class="b" data-a="cancel">Cancel</button></div></div>
     <h3>Saved routes</h3>
     <ul id="saved"></ul>
     <h3>Elevation</h3>
@@ -482,15 +485,28 @@ function saveStateUI() {
   const el = $("#saveState"); if (!el) return;
   try { el.textContent = !S.pts.length ? "" : dirty() ? "Not saved" : "Saved"; } catch (e) {}  // saved routes not loaded yet during start-up
 }
+let pendingDelete = null, pendingLeave = null;
 function renderSaved() {
   const fmtDate = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   $("#saved").innerHTML = routes.length ? routes.slice().sort((x, y) => y.savedAt - x.savedAt).map((r) => `<li class="${r.id === S.currentId ? "cur" : ""}">
     <div class="t"><b>${esc(r.name || "Untitled route")}</b><small>${r.pts.length} waypoints${r.dist ? " · " + fmt(r.dist) : ""}${r.loop ? " · circular" : ""} · saved ${fmtDate(r.savedAt)}</small></div>
-    <button data-a="open" data-id="${esc(r.id)}">Open</button><button data-a="rm" data-id="${esc(r.id)}" aria-label="Delete saved route">✕</button></li>`).join("")
+    ${pendingDelete === r.id
+      ? `<span class="ask">Delete?</span><button class="danger" data-a="rmyes" data-id="${esc(r.id)}">Delete</button><button data-a="rmno" data-id="${esc(r.id)}">Keep</button>`
+      : `<button data-a="open" data-id="${esc(r.id)}">Open</button><button data-a="rm" data-id="${esc(r.id)}" aria-label="Delete saved route">✕</button>`}</li>`).join("")
     : `<li class="muted">No saved routes yet. Plan a route, give it a name and tap Save.</li>`;
   saveStateUI();
 }
-const okToLeave = () => !dirty() || confirm("The current route has changes that aren't saved. Continue anyway?");
+// Ask on the page (not a pop-up, which some browsers block) before discarding unsaved changes.
+function leaveThen(action) {
+  if (!dirty()) { action(); return; }
+  pendingLeave = action; $("#leaveAsk").hidden = false;
+}
+$("#leaveAsk").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const act = pendingLeave; pendingLeave = null; $("#leaveAsk").hidden = true;
+  if (b.dataset.a === "save") { $("#saveRoute").onclick(); act && act(); }
+  if (b.dataset.a === "discard") act && act();
+});
 function loadRoute(r) {
   snapshot();
   S.name = r.name; S.loop = !!r.loop; S.pts = r.pts.map((p) => ({ ...p })); S.currentId = r ? r.id : null;
@@ -506,17 +522,19 @@ $("#saveRoute").onclick = () => {
   Object.assign(r, { name: S.name, loop: S.loop, pts: S.pts.map((p) => ({ ...p })), dist: totalDist(), savedAt: Date.now() });
   keep(); save(); renderSaved();
 };
-$("#newRoute").onclick = () => {
-  if (!okToLeave()) return;
+$("#newRoute").onclick = () => leaveThen(() => {
   snapshot(); S.pts = []; S.name = "New route"; S.loop = false; S.currentId = null;
   $("#loop").checked = false; $("#name").value = S.name; changed(); renderSaved(); sheet(false);
-};
+});
 $("#saved").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const r = routes.find((x) => x.id === b.dataset.id); if (!r) return;
-  if (b.dataset.a === "open") { if (r.id !== S.currentId && !okToLeave()) return; loadRoute(r); sheet(false); }
-  if (b.dataset.a === "rm" && confirm(`Delete the saved route "${r.name}"? This can't be undone.`)) {
-    routes = routes.filter((x) => x !== r); if (S.currentId === r.id) S.currentId = null; keep(); save(); renderSaved();
+  if (b.dataset.a === "open") { if (r.id === S.currentId) { sheet(false); return; } leaveThen(() => { loadRoute(r); sheet(false); }); }
+  if (b.dataset.a === "rm") { pendingDelete = r.id; renderSaved(); }
+  if (b.dataset.a === "rmno") { pendingDelete = null; renderSaved(); }
+  if (b.dataset.a === "rmyes") {
+    routes = routes.filter((x) => x !== r); if (S.currentId === r.id) S.currentId = null;
+    pendingDelete = null; keep(); save(); renderSaved();
   }
 });
 $("#name").addEventListener("input", saveStateUI);

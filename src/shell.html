@@ -59,6 +59,8 @@ label.full{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(-
 #saved li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 #saved li.cur b::after{content:" · open now";font-weight:400;color:var(--mut);font-size:13px}
 #saved .t{flex:1}#saved small{display:block;color:var(--mut);font-size:13px}
+#saved .ask{font-size:14px;font-weight:600}#saved .danger{background:#c92a2a;border-color:#c92a2a;color:#fff}
+.askbar{border:2px solid var(--acc);border-radius:12px;padding:4px 12px;margin:8px 0}.askbar p{margin:6px 0 0;font-weight:600}
 #saved button{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{min-height:44px;padding:0 16px;border:0;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
@@ -103,6 +105,7 @@ body.viewmode .edit-only,body.viewmode #pts [data-a=del],body.viewmode #pts .lnk
     <h3>Current route</h3>
     <label class="full">Route name<input id="name"></label>
     <div class="row"><button class="b p" id="saveRoute">Save</button><button class="b" id="newRoute">New route</button><span id="saveState" class="muted"></span></div>
+    <div id="leaveAsk" class="askbar" hidden><p>The current route has changes that aren't saved.</p><div class="row"><button class="b p" data-a="save">Save it first</button><button class="b" data-a="discard">Don't save</button><button class="b" data-a="cancel">Cancel</button></div></div>
     <h3>Saved routes</h3>
     <ul id="saved"></ul>
     <h3>Elevation</h3>
