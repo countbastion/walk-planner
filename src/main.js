@@ -168,21 +168,33 @@ function status(failed = 0) {
     : failed ? `${failed} leg${failed > 1 ? "s" : ""} couldn't be snapped (dashed). Try moving the point onto a path.` : "");
 }
 
+let editing = -1, draft = "";
+function notesHtml(p, i) {
+  if (editing === i) return `<div class="ed"><textarea data-i="${i}" rows="5" aria-label="Notes for this waypoint" placeholder="History, directions, refreshments…">${esc(draft)}</textarea>
+    <div class="row"><button class="b p" data-a="save" data-i="${i}">Save</button><button class="b" data-a="cancel" data-i="${i}">Cancel</button></div></div>`;
+  if (p.info) return `<details><summary>About this place</summary><p>${esc(p.info)}</p><button class="lnk" data-a="edit" data-i="${i}">Edit notes</button></details>`;
+  return `<button class="lnk" data-a="edit" data-i="${i}">+ Add notes</button>`;
+}
 function list() {
   let cum = 0;
   $("#pts").innerHTML = S.pts.length ? S.pts.map((p, i) => {
     const leg = i > 0 ? legs[i - 1] : null; if (leg) cum += leg.dist;
     return `<li><span class="n">${i === 0 ? "S" : i}</span><div class="t"><b>${esc(p.name || "Waypoint " + i)}</b>
-      <small>${esc(p.grid)}${leg ? ` · leg ${fmt(leg.dist)} · total ${fmt(cum)}` : ""}</small>${p.info ? `<details><summary>About this place</summary><p>${esc(p.info)}</p></details>` : ""}</div>
-      <button data-a="go" data-i="${i}" aria-label="Show on map">◎</button><button data-a="del" data-i="${i}" aria-label="Delete">✕</button></li>`;
+      <small>${esc(p.grid)}${leg ? ` · leg ${fmt(leg.dist)} · total ${fmt(cum)}` : ""}</small>${notesHtml(p, i)}</div>
+      <button class="ic" data-a="go" data-i="${i}" aria-label="Show on map">◎</button><button class="ic" data-a="del" data-i="${i}" aria-label="Delete">✕</button></li>`;
   }).join("") + (S.loop && S.pts.length > 2 ? `<li class="muted"><span class="n">S</span><div class="t">Back to start<small>leg ${fmt(legs[legs.length - 1]?.dist || 0)}</small></div></li>` : "")
     : `<li class="muted">No waypoints yet. Tap the map, or add a grid reference below.</li>`;
 }
+$("#pts").addEventListener("input", (e) => { if (e.target.matches("textarea")) draft = e.target.value; });
 $("#pts").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const i = +b.dataset.i;
   if (b.dataset.a === "go") { map.setView([S.pts[i].lat, S.pts[i].lon], 15); sheet(false); return; }
+  if (b.dataset.a === "edit") { editing = i; draft = S.pts[i].info || ""; list(); const t = $("#pts textarea"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return; }
+  if (b.dataset.a === "cancel") { editing = -1; list(); return; }
+  if (b.dataset.a === "save") { S.pts[i].info = draft.trim(); editing = -1; save(); list(); return; }
   snapshot();
+  editing = -1;
   if (b.dataset.a === "del") S.pts.splice(i, 1);
   changed();
 });
