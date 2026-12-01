@@ -12,9 +12,9 @@ UA = "walk-planner-data-update (https://github.com/countbastion/walk-planner)"
 
 def codes():
     for line in open(os.path.join(ROOT, "data", "authorities.txt")):
-        c = line.split("#")[0].strip().upper()
-        if re.fullmatch(r"[A-Z0-9]{2}", c):
-            yield c
+        words = line.split("#")[0].split()  # "KT  Kent" -> "KT"; lines starting with # are switched off
+        if words and re.fullmatch(r"[A-Z0-9]{2}", words[0].upper()):
+            yield words[0].upper()
 
 def rnd(c):
     return [rnd(x) for x in c] if isinstance(c[0], list) else [round(c[0], 5), round(c[1], 5)]

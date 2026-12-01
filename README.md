@@ -30,6 +30,8 @@ Edit the files in `src/`, then run `./build.sh` to rebuild the self-contained `i
 ## Rights of way data
 
 rowmaps.com doesn't allow other websites to read its files, so this site keeps its own copy in
-`data/row/`. The councils included are listed in `data/authorities.txt`; add a rowmaps code there
-and the GitHub Action in `.github/workflows/update-row.yml` downloads that council's data. It also
-refreshes every council each quarter, and can be run by hand from the Actions tab.
+`data/row/`. `data/authorities.txt` lists every council rowmaps covers; the ones without a `#` in
+front are included. To add a council, open that file on GitHub, click the pencil (Edit), delete
+the `#` at the start of its line and commit. The GitHub Action in `.github/workflows/update-row.yml`
+then downloads its data within a few minutes. It also refreshes every included council each
+quarter, and can be run by hand from the Actions tab.

@@ -1,6 +1,155 @@
-# Councils whose public rights of way the app hosts, one rowmaps code per line.
-# Add a code (full list at https://www.rowmaps.com/jsons) and the data is fetched automatically.
-SK  # Suffolk
-NK  # Norfolk
-EX  # Essex
-CB  # Cambridgeshire
+# Councils whose public rights of way this site includes.
+# To add a council, delete the # at the start of its line and commit the change.
+# To remove one, put the # back. The data is fetched automatically a few minutes later.
+# Each council adds roughly 3 to 12 MB, and the site as a whole must stay under 1 GB.
+# Codes are rowmaps.com's; the full list is at https://www.rowmaps.com/jsons
+
+# BD  Barking and Dagenham
+# BL  Barnsley
+# BS  Bath and North East Somerset
+# BF  Bedford
+# BX  Bexley
+# BI  Birmingham
+# BB  Blackburn with Darwen
+# BP  Blackpool
+# BG  Blaenau Gwent
+# BO  Bolton
+# B2  Bournemouth, Christchurch and Poole
+# BC  Bracknell Forest
+# BA  Bradford
+# B1  Brecon Beacons National Park
+# BE  Bridgend
+# BH  Brighton and Hove
+# BZ  Bristol
+# BR  Bromley
+# BM  Buckinghamshire
+# BY  Bury
+# CF  Caerphilly
+# CA  Calderdale
+CB  Cambridgeshire
+# CD  Cardiff
+# CT  Carmarthenshire
+# BK  Central Bedfordshire
+# CE  Ceredigion
+# CH  Cheshire East
+# CC  Cheshire West and Chester
+# CW  Conwy
+# CN  Cornwall
+# CV  Coventry
+# CU  Cumbria
+# DL  Darlington
+# DE  Denbighshire
+# DB  Derby
+# DY  Derbyshire
+# DN  Devon
+# DR  Doncaster
+# DT  Dorset
+# DZ  Dudley
+# DU  Durham
+# EG  Ealing
+# EY  East Riding of Yorkshire
+# ES  East Sussex
+EX  Essex
+# FL  Flintshire
+# GH  Gateshead
+# GR  Gloucestershire
+# GY  Gwynedd
+# HA  Halton
+# HP  Hampshire
+# HG  Haringey
+# HE  Herefordshire
+# HD  Hertfordshire
+# HI  Hillingdon
+# HS  Hounslow
+# IA  Isle of Anglesey
+# IW  Isle of Wight
+# KT  Kent
+# KH  Kingston upon Hull
+# KG  Kingston upon Thames
+# KL  Kirklees
+# KN  Knowsley
+# L1  Lake District National Park
+# LA  Lancashire
+# LD  Leeds
+# LC  Leicester
+# LT  Leicestershire
+# LL  Lincolnshire
+# LP  Liverpool
+# MA  Manchester
+# ME  Medway
+# MT  Merthyr Tydfil
+# MB  Middlesbrough
+# MK  Milton Keynes
+# MM  Monmouthshire
+# NP  Neath Port Talbot
+# NW  Newcastle upon Tyne
+# NE  Newport
+NK  Norfolk
+# NC  North East Lincolnshire
+# NI  North Lincolnshire
+# N2  North Northamptonshire
+# NS  North Somerset
+# NY  North Yorkshire
+# ND  Northumberland
+# NG  Nottingham
+# NT  Nottinghamshire
+# OH  Oldham
+# ON  Oxfordshire
+# PB  Pembrokeshire
+# PE  Peterborough
+# PY  Plymouth
+# PO  Portsmouth
+# PW  Powys
+# RG  Reading
+# RB  Redbridge
+# RC  Redcar and Cleveland
+# RH  Rhondda Cynon Taf
+# RD  Rochdale
+# RO  Rotherham
+# RL  Rutland
+# SC  Salford
+# SA  Sandwell
+# SE  Sefton
+# SP  Sheffield
+# SH  Shropshire
+# YT  Slough
+# SQ  Solihull
+# ST  Somerset
+# SG  South Gloucestershire
+# SY  South Tyneside
+# SO  Southampton
+# SN  St Helens
+# SF  Staffordshire
+# YY  Stockport
+# SM  Stockton-on-Tees
+SK  Suffolk
+# SV  Sunderland
+# SU  Surrey
+# SZ  Sutton
+# SS  Swansea
+# SD  Swindon
+# TS  Tameside
+# WP  Telford and Wrekin
+# TU  Thurrock
+# TB  Torbay
+# TF  Torfaen
+# TR  Trafford
+# VG  Vale of Glamorgan
+# WE  Wakefield
+# WA  Walsall
+# WF  Waltham Forest
+# WG  Warrington
+# WK  Warwickshire
+# WB  West Berkshire
+# N3  West Northamptonshire
+# WS  West Sussex
+# W1  Westmorland and Furness
+# WN  Wigan
+# WT  Wiltshire
+# WC  Windsor and Maidenhead
+# WR  Wirral
+# WJ  Wokingham
+# WH  Wolverhampton
+# WO  Worcestershire
+# WX  Wrexham
+# YK  York
