@@ -124,11 +124,11 @@ function draw() {
       ? { color: S.routeColour, weight: lw, opacity: 1 }
       : { color: S.routeColour, weight: lw, dashArray: "6 8", opacity: 0.7 }).addTo(routeGroup);
     if (lw < 8) L.polyline(ll, { opacity: 0, weight: 16 }).on("click", (e) => line.fire("click", e)).addTo(routeGroup); // wider invisible line keeps thin routes easy to tap
-    line.on("click", (e) => { L.DomEvent.stop(e); snapshot(); S.pts.splice(i + 1, 0, mkPt(e.latlng.lat, e.latlng.lng, "")); changed(); });
+    line.on("click", (e) => { L.DomEvent.stop(e); if (!editable()) return; snapshot(); S.pts.splice(i + 1, 0, mkPt(e.latlng.lat, e.latlng.lng, "")); changed(); });
   });
   S.pts.forEach((p, i) => {
     const icon = L.divIcon({ className: "pin", html: `<span class="${i === 0 ? "start" : ""}">${i === 0 ? "S" : i}</span>`, iconSize: [26, 26], iconAnchor: [13, 13] });
-    const m = L.marker([p.lat, p.lon], { icon, draggable: true, title: p.name }).addTo(markerGroup);
+    const m = L.marker([p.lat, p.lon], { icon, draggable: editable(), title: p.name }).addTo(markerGroup);
     m.on("dragstart", snapshot);
     m.on("dragend", (e) => { const ll = e.target.getLatLng(); p.lat = ll.lat; p.lon = ll.lng; p.grid = gridOf(p); changed(); });
     m.bindPopup(() => popup(i), { minWidth: 240, maxWidth: 320, maxHeight: Math.round(innerHeight * 0.55), autoPanPaddingTopLeft: [10, 90] });
@@ -137,18 +137,18 @@ function draw() {
 }
 
 function popup(i) {
-  const p = S.pts[i], d = document.createElement("div");
+  const p = S.pts[i], d = document.createElement("div"), ed = editable();
   d.className = "pop";
-  d.innerHTML = `<label>Name<input class="nm" value="${esc(p.name)}" placeholder="Waypoint ${i}"></label>
+  d.innerHTML = (ed ? `<label>Name<input class="nm" value="${esc(p.name)}" placeholder="Waypoint ${i}"></label>` : `<b>${esc(p.name || "Waypoint " + i)}</b>`) + `
     <div class="gr"><span class="muted">${esc(p.grid)}</span>${p.info ? `<button class="ib" aria-label="About this place" aria-expanded="false">i</button>` : ""}</div>
     <div class="info" hidden></div>
-    <div class="row"><button class="del">Delete</button><button class="ok">Done</button></div>`;
+    <div class="row">${ed ? `<button class="del">Delete</button>` : ""}<button class="ok">${ed ? "Done" : "Close"}</button></div>`;
   const inp = d.querySelector(".nm"), info = d.querySelector(".info"), ib = d.querySelector(".ib");
   info.textContent = p.info || "";
   if (ib) ib.onclick = () => { info.hidden = !info.hidden; ib.setAttribute("aria-expanded", !info.hidden); };
-  inp.addEventListener("change", () => { p.name = inp.value; save(); list(); });
-  d.querySelector(".del").onclick = () => { snapshot(); S.pts.splice(i, 1); map.closePopup(); changed(); };
-  d.querySelector(".ok").onclick = () => { p.name = inp.value; save(); map.closePopup(); list(); };
+  if (inp) inp.addEventListener("change", () => { p.name = inp.value; save(); list(); });
+  if (ed) d.querySelector(".del").onclick = () => { snapshot(); S.pts.splice(i, 1); map.closePopup(); changed(); };
+  d.querySelector(".ok").onclick = () => { if (inp) { p.name = inp.value; save(); } map.closePopup(); list(); };
   return d;
 }
 
@@ -190,6 +190,7 @@ $("#pts").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const i = +b.dataset.i;
   if (b.dataset.a === "go") { map.setView([S.pts[i].lat, S.pts[i].lon], 15); sheet(false); return; }
+  if (!editable() && b.dataset.a !== "go") return;
   if (b.dataset.a === "edit") { editing = i; draft = S.pts[i].info || ""; list(); const t = $("#pts textarea"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return; }
   if (b.dataset.a === "cancel") { editing = -1; list(); return; }
   if (b.dataset.a === "save") { S.pts[i].info = draft.trim(); editing = -1; save(); list(); return; }
@@ -219,15 +220,30 @@ const gridOf = (p) => OSGB.toGridRef(...OSGB.toEN(p.lat, p.lon), 8);
 const mkPt = (lat, lon, name, info = "") => { const p = { lat, lon, name, info }; p.grid = gridOf(p); return p; };
 function changed() { save(); route(); }
 
-map.on("click", (e) => { if (!$("#addMode").checked) return; snapshot(); S.pts.push(mkPt(e.latlng.lat, e.latlng.lng, "")); changed(); });
-$("#undo").onclick = () => { if (!history.length) return; S.pts = JSON.parse(history.pop()); changed(); };
-$("#clear").onclick = () => { if (!S.pts.length) return; snapshot(); S.pts = []; changed(); };
-$("#reverse").onclick = () => { snapshot(); S.pts.reverse(); changed(); };
+// Modify / View mode: View locks the route so it can be explored without accidental changes.
+S.mode = S.mode || "modify";
+function editable() { return S.mode !== "view"; }
+function applyMode() {
+  const ed = editable();
+  document.body.classList.toggle("viewmode", !ed);
+  $("#modeEdit").setAttribute("aria-pressed", ed); $("#modeView").setAttribute("aria-pressed", !ed);
+  $("#undo").disabled = !ed; $("#clear").disabled = !ed; $("#reverse").disabled = !ed;
+  $("#helpEdit").hidden = !ed; $("#helpView").hidden = ed;
+  if (!ed) editing = -1;
+  map.closePopup(); save(); draw();
+}
+$("#modeEdit").onclick = () => { S.mode = "modify"; applyMode(); };
+$("#modeView").onclick = () => { S.mode = "view"; applyMode(); };
+map.on("click", (e) => { if (!editable()) return; snapshot(); S.pts.push(mkPt(e.latlng.lat, e.latlng.lng, "")); changed(); });
+$("#undo").onclick = () => { if (!editable() || !history.length) return; S.pts = JSON.parse(history.pop()); changed(); };
+$("#clear").onclick = () => { if (!editable() || !S.pts.length) return; snapshot(); S.pts = []; changed(); };
+$("#reverse").onclick = () => { if (!editable()) return; snapshot(); S.pts.reverse(); changed(); };
 $("#loop").checked = S.loop; $("#loop").onchange = (e) => { S.loop = e.target.checked; changed(); };
 $("#fit").onclick = () => { if (S.pts.length) map.fitBounds(S.pts.map((p) => [p.lat, p.lon]), { padding: [40, 40] }); };
 
 $("#gridForm").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (!editable()) return;
   const en = OSGB.parseGridRef($("#gridIn").value);
   if (!en) { $("#gridMsg").textContent = "Couldn't read that. Try e.g. TM 2226 4991."; return; }
   const [lat, lon] = OSGB.toLatLon(...en);
@@ -399,6 +415,7 @@ $("#rowOn").onchange = (e) => { S.rowOn = e.target.checked; save(); if (S.rowOn)
 map.on("moveend", loadRowView);
 if (!S.rowOn) map.removeLayer(rowGroup);
 
+applyMode();
 if (S.pts.length) { route(); $("#fit").onclick(); } else draw();
 setTimeout(loadRowView, 500);
 }

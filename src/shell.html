@@ -54,6 +54,11 @@ h3{font-size:15px;margin:16px 0 4px}
 #pts .ed textarea{width:100%;margin-top:6px;padding:8px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 #pts details{margin-top:4px}#pts summary{font-size:13px;color:var(--acc);cursor:pointer}#pts details p{margin:4px 0 0;font-size:14px;white-space:pre-wrap}
 .leaflet-control-attribution{font-size:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 16px;border:0;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+body.viewmode .edit-only,body.viewmode #pts [data-a=del],body.viewmode #pts .lnk{display:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}.legend span::before{content:"";display:inline-block;width:22px;height:0;border-top:3px dashed var(--c);vertical-align:middle;margin-right:6px}
 </style>
 </head>
@@ -64,24 +69,25 @@ h3{font-size:15px;margin:16px 0 4px}
 <div class="sheet">
   <button id="handle" aria-label="Expand or collapse panel"></button>
   <div class="tabs" role="tablist">
-    <button role="tab" aria-selected="true" data-tab="plan">Plan</button>
+    <button role="tab" aria-selected="true" data-tab="plan">Route</button>
     <button role="tab" aria-selected="false" data-tab="points">Waypoints</button>
     <button role="tab" aria-selected="false" data-tab="more">More</button>
   </div>
   <div class="panel" id="plan">
     <div id="status"></div>
     <div class="row">
-      <label class="b"><input type="checkbox" id="addMode" checked> Tap to add</label>
+      <div class="seg" role="group" aria-label="Mode"><button id="modeEdit" aria-pressed="true">Modify</button><button id="modeView" aria-pressed="false">View</button></div>
       <label class="b"><input type="checkbox" id="loop"> Loop back</label>
       <button class="b" id="undo">Undo</button>
       <button class="b" id="fit">Show all</button>
     </div>
-    <p class="muted">Tap the map to add waypoints. The route snaps to footpaths and lanes between them. Drag a pin to move it, tap a pin to rename or delete it, and tap the orange line to add a point in the middle.</p>
+    <p class="muted" id="helpEdit">Tap the map to add waypoints. The route snaps to footpaths and lanes between them. Drag a pin to move it, tap a pin to rename or delete it, and tap the route line to add a point in the middle.</p>
+    <p class="muted" id="helpView" hidden>View mode: look around freely without changing the route. Tap a pin to see its details. Switch to Modify to make changes.</p>
   </div>
   <div class="panel" id="points" hidden>
     <ul id="pts"></ul>
-    <h3>Add by grid reference</h3>
-    <form id="gridForm" class="grid">
+    <h3 class="edit-only">Add by grid reference</h3>
+    <form id="gridForm" class="grid edit-only">
       <input id="gridIn" placeholder="TM 2226 4991" autocapitalize="characters" aria-label="Grid reference">
       <input id="gridName" placeholder="Name (optional)" aria-label="Waypoint name">
       <button class="b p" type="submit">Add</button><span id="gridMsg" class="muted"></span>
