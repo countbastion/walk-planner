@@ -26,3 +26,10 @@ Always check a route against a current map and on-the-ground signage before walk
 ## Developing
 
 Edit the files in `src/`, then run `./build.sh` to rebuild the self-contained `index.html`.
+
+## Rights of way data
+
+rowmaps.com doesn't allow other websites to read its files, so this site keeps its own copy in
+`data/row/`. The councils included are listed in `data/authorities.txt`; add a rowmaps code there
+and the GitHub Action in `.github/workflows/update-row.yml` downloads that council's data. It also
+refreshes every council each quarter, and can be run by hand from the Actions tab.

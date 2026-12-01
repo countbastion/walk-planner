@@ -1,0 +1,6 @@
+# Councils whose public rights of way the app hosts, one rowmaps code per line.
+# Add a code (full list at https://www.rowmaps.com/jsons) and the data is fetched automatically.
+SK  # Suffolk
+NK  # Norfolk
+EX  # Essex
+CB  # Cambridgeshire

@@ -1,0 +1,26 @@
+name: Update rights of way data
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [data/authorities.txt, tools/update_row.py, .github/workflows/update-row.yml]
+  schedule:
+    - cron: "17 3 2 1,4,7,10 *"   # quarterly, after councils' updates reach rowmaps
+permissions:
+  contents: write
+concurrency: update-row
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/update_row.py
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/row
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Update rights of way data"
+          git pull --rebase origin main
+          git push

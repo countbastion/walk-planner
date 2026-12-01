@@ -353,6 +353,9 @@ async function authorityAt(lat, lon) {
 }
 
 const tileName = (lon10, lat10, code) => `${String(Math.abs(lon10)).padStart(2, "0")}${lon10 < 0 ? "W" : "E"}${String(lat10).padStart(3, "0")}${code}.json`;
+// Councils whose data this site hosts (data/row/index.json, kept up to date by a GitHub Action).
+let hosted = null;
+const hostedList = async () => hosted || (hosted = fetch("data/row/index.json").then((r) => r.json()).catch(() => { hosted = null; return []; }));
 let rowRun = 0;
 async function loadRowView() {
   if (!S.rowOn) return;
@@ -366,7 +369,12 @@ async function loadRowView() {
   }
   for (const [park, within] of Object.entries(PARKS)) if (within.some((a) => auths.has(a))) auths.add(park);
   if (!auths.size) { rowMsg("No council rights-of-way data is available for this area."); return; }
-  rowMsg("Showing rights of way for " + [...auths].filter((a) => !(a in PARKS)).map((a) => AUTH_NAME.get(a)).join(", ") + ".");
+  const have = new Set(await hostedList());
+  const shown = [...auths].filter((a) => have.has(a)), missing = [...auths].filter((a) => !have.has(a) && !(a in PARKS));
+  for (const a of [...auths]) if (!have.has(a)) auths.delete(a);
+  const names = (l) => l.filter((a) => !(a in PARKS)).map((a) => AUTH_NAME.get(a)).join(", ");
+  rowMsg((shown.length ? "Showing rights of way for " + names(shown) + ". " : "") + (missing.length ? names(missing) + " not added yet." : ""));
+  if (!auths.size) return;
   const jobs = [];
   for (const cc of auths)
     for (let x = Math.floor(b.getWest() * 10); x <= Math.floor(b.getEast() * 10); x++)
@@ -378,7 +386,7 @@ async function loadRowView() {
   const worker = async () => {
     while (jobs.length) {
       const key = jobs.shift();
-      try { const r = await fetch(`https://www.rowmaps.com/jsons/${key}`); if (r.ok) addRowGeo(await r.json()); }
+      try { const r = await fetch(`data/row/${key}`); if (r.ok) addRowGeo(await r.json()); }
       catch (e) { rowTiles.delete(key); }  // try again next time the map moves
     }
   };
