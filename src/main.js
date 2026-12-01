@@ -140,44 +140,16 @@ function popup(i) {
   const p = S.pts[i], d = document.createElement("div");
   d.className = "pop";
   d.innerHTML = `<label>Name<input class="nm" value="${esc(p.name)}" placeholder="Waypoint ${i}"></label>
-    <div class="muted">${esc(p.grid)}</div>
-    <details ${p.info ? "open" : ""}><summary>About this place</summary>
-      <div class="info"></div>
-      <label>Notes<textarea rows="4" placeholder="Add history or notes">${esc(p.info || "")}</textarea></label>
-      <button class="wiki">Find nearby history</button><div class="wres"></div>
-    </details>
+    <div class="gr"><span class="muted">${esc(p.grid)}</span>${p.info ? `<button class="ib" aria-label="About this place" aria-expanded="false">i</button>` : ""}</div>
+    <div class="info" hidden></div>
     <div class="row"><button class="del">Delete</button><button class="ok">Done</button></div>`;
-  const inp = d.querySelector(".nm"), ta = d.querySelector("textarea"), info = d.querySelector(".info");
-  const showInfo = () => { info.textContent = p.info || ""; info.hidden = !p.info; };
-  showInfo();
+  const inp = d.querySelector(".nm"), info = d.querySelector(".info"), ib = d.querySelector(".ib");
+  info.textContent = p.info || "";
+  if (ib) ib.onclick = () => { info.hidden = !info.hidden; ib.setAttribute("aria-expanded", !info.hidden); };
   inp.addEventListener("change", () => { p.name = inp.value; save(); list(); });
-  ta.addEventListener("change", () => { p.info = ta.value.trim(); save(); showInfo(); list(); });
-  d.querySelector(".wiki").onclick = () => nearby(p, d.querySelector(".wres"), ta, showInfo);
   d.querySelector(".del").onclick = () => { snapshot(); S.pts.splice(i, 1); map.closePopup(); changed(); };
-  d.querySelector(".ok").onclick = () => { p.name = inp.value; p.info = ta.value.trim(); save(); map.closePopup(); list(); };
+  d.querySelector(".ok").onclick = () => { p.name = inp.value; save(); map.closePopup(); list(); };
   return d;
-}
-
-async function nearby(p, out, ta, showInfo) {
-  out.textContent = "Searching Wikipedia within 1.5 km…";
-  const url = "https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=geosearch"
-    + `&ggscoord=${p.lat}|${p.lon}&ggsradius=1500&ggslimit=6&prop=extracts|coordinates&exintro=1&explaintext=1&exsentences=3&exlimit=6`;
-  try {
-    const j = await (await fetch(url)).json();
-    const pages = Object.values(j.query?.pages || {}).map((g) => ({ ...g, d: g.coordinates ? map.distance([p.lat, p.lon], [g.coordinates[0].lat, g.coordinates[0].lon]) : 1e9 }))
-      .sort((a, b) => a.d - b.d);
-    if (!pages.length) { out.textContent = "No Wikipedia articles found nearby."; return; }
-    out.innerHTML = "";
-    pages.forEach((g) => {
-      const box = document.createElement("div"); box.className = "wp";
-      const h = document.createElement("b"); h.textContent = `${g.title} (${g.d < 1e9 ? Math.round(g.d) + " m" : "nearby"})`;
-      const t = document.createElement("p"); t.textContent = g.extract || "";
-      const a = document.createElement("a"); a.href = "https://en.wikipedia.org/wiki/" + encodeURIComponent(g.title.replace(/ /g, "_")); a.target = "_blank"; a.rel = "noopener"; a.textContent = "Read more";
-      const add = document.createElement("button"); add.textContent = "Add to notes";
-      add.onclick = () => { p.info = ((p.info ? p.info + "\n\n" : "") + `${g.title}: ${g.extract || ""}`).trim(); ta.value = p.info; save(); showInfo(); list(); add.disabled = true; add.textContent = "Added"; };
-      box.append(h, t, a, add); out.append(box);
-    });
-  } catch (e) { out.textContent = "Couldn't reach Wikipedia. Check your connection."; }
 }
 
 function stats() {
